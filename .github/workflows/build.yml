@@ -36,6 +36,44 @@ jobs:
         shell: pwsh
         run: dotnet build NowPlaying/NowPlaying.csproj -c Release --no-restore
 
+      - name: Code sign (Release artifacts)
+        if: ${{ github.event_name != 'pull_request' && secrets.SIGNING_PFX != '' && secrets.SIGNING_PFX_PASSWORD != '' }}
+        shell: pwsh
+        env:
+          SIGNING_PFX: ${{ secrets.SIGNING_PFX }}
+          SIGNING_PFX_PASSWORD: ${{ secrets.SIGNING_PFX_PASSWORD }}
+          SIGNING_TIMESTAMP_URL: ${{ secrets.SIGNING_TIMESTAMP_URL }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $outDir = "NowPlaying/bin/Release/net8.0-windows10.0.22000.0"
+          if (-not (Test-Path $outDir)) {
+            Write-Error "Output directory not found: $outDir"
+          }
+
+          if (-not $env:SIGNING_PFX -or -not $env:SIGNING_PFX_PASSWORD) {
+            Write-Error "SIGNING_PFX and SIGNING_PFX_PASSWORD must be provided via repository secrets"
+          }
+
+          $timestampUrl = if ([string]::IsNullOrWhiteSpace($env:SIGNING_TIMESTAMP_URL)) { 'http://timestamp.digicert.com' } else { $env:SIGNING_TIMESTAMP_URL }
+
+          $pfxPath = Join-Path $env:RUNNER_TEMP 'codesign.pfx'
+          [IO.File]::WriteAllBytes($pfxPath, [Convert]::FromBase64String($env:SIGNING_PFX))
+
+          $signtool = (Get-Command signtool.exe -ErrorAction Stop).Source
+          Write-Host "Using signtool at: $signtool"
+
+          $files = Get-ChildItem -Path $outDir -Recurse -Include *.exe,*.dll | Select-Object -ExpandProperty FullName
+          if (-not $files) { Write-Error "No .exe or .dll files found to sign in $outDir" }
+
+          foreach ($file in $files) {
+            Write-Host "Signing $file"
+            & $signtool sign /f $pfxPath /p $env:SIGNING_PFX_PASSWORD /tr $timestampUrl /td sha256 /fd sha256 $file
+          }
+
+          foreach ($file in $files) {
+            & $signtool verify /pa $file | Out-Host
+          }
+
       - name: Upload build artifacts
         uses: actions/upload-artifact@v4
         with:
