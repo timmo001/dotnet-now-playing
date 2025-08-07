@@ -19,10 +19,12 @@ jobs:
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: "9.x.x"
+          cache: true
+          cache-dependency-path: "**/packages.lock.json"
 
-      - name: Restore
+      - name: Restore (locked)
         shell: pwsh
-        run: dotnet restore NowPlaying/NowPlaying.csproj
+        run: dotnet restore NowPlaying/NowPlaying.csproj --locked-mode
 
       - name: Build (Release)
         shell: pwsh
