@@ -1,0 +1,37 @@
+---
+name: Build NowPlaying (Release)
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "9.x.x"
+
+      - name: Restore
+        shell: pwsh
+        run: dotnet restore NowPlaying/NowPlaying.csproj
+
+      - name: Build (Release)
+        shell: pwsh
+        run: dotnet build NowPlaying/NowPlaying.csproj -c Release --no-restore
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: nowplaying-release-${{ github.ref_name }}-${{ github.run_id }}
+          path: NowPlaying/bin/Release/**/**
+          if-no-files-found: error
+          retention-days: 7
