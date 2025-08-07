@@ -37,7 +37,7 @@ jobs:
         run: dotnet build NowPlaying/NowPlaying.csproj -c Release --no-restore
 
       - name: Code sign (Release artifacts)
-        if: ${{ github.event_name != 'pull_request' && secrets.SIGNING_PFX != '' && secrets.SIGNING_PFX_PASSWORD != '' }}
+        if: ${{ github.event_name != 'pull_request' }}
         shell: pwsh
         env:
           SIGNING_PFX: ${{ secrets.SIGNING_PFX }}
@@ -51,7 +51,8 @@ jobs:
           }
 
           if (-not $env:SIGNING_PFX -or -not $env:SIGNING_PFX_PASSWORD) {
-            Write-Error "SIGNING_PFX and SIGNING_PFX_PASSWORD must be provided via repository secrets"
+            Write-Host "Signing skipped: SIGNING_PFX and/or SIGNING_PFX_PASSWORD not provided."
+            exit 0
           }
 
           $timestampUrl = if ([string]::IsNullOrWhiteSpace($env:SIGNING_TIMESTAMP_URL)) { 'http://timestamp.digicert.com' } else { $env:SIGNING_TIMESTAMP_URL }
