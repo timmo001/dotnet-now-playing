@@ -1,11 +1,17 @@
 ---
 name: Build NowPlaying (Release)
 
+permissions:
+  contents: write
+
 on:
   push:
     branches:
       - main
   pull_request:
+  release:
+    types:
+      - published
   workflow_dispatch:
 
 jobs:
@@ -37,3 +43,25 @@ jobs:
           path: NowPlaying/bin/Release/**/**
           if-no-files-found: error
           retention-days: 7
+
+      - name: Package release zip (release event only)
+        if: github.event_name == 'release'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $outDir = "NowPlaying/bin/Release/net8.0-windows10.0.22000.0"
+          if (-not (Test-Path $outDir)) {
+            Write-Error "Output directory not found: $outDir"
+          }
+          $zipName = "nowplaying-${{ github.event.release.tag_name }}.zip"
+          if (Test-Path $zipName) { Remove-Item $zipName -Force }
+          Compress-Archive -Path "$outDir/*" -DestinationPath $zipName -Force
+
+      - name: Upload asset to existing GitHub Release (release event only)
+        if: github.event_name == 'release'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.event.release.tag_name }}
+          files: |
+            nowplaying-${{ github.event.release.tag_name }}.zip
+          fail_on_unmatched_files: true
